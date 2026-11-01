@@ -65,6 +65,9 @@ CONFIG_PATH = os.path.expanduser("~/.config/xp-msn.json")
 
 def play_sound(filename):
     """Play authentic MSN Messenger audio chime."""
+    if filename in ("msg.wav", "message.wav"):
+        if os.path.exists(os.path.join(SOUNDS_DIR, "LockChime.wav")):
+            filename = "LockChime.wav"
     path = os.path.join(SOUNDS_DIR, filename)
     if os.path.exists(path):
         for player in ("pw-play", "paplay", "aplay", "canberra-gtk-play"):
@@ -129,10 +132,15 @@ MSN_CSS = """
 /* Authentic Windows XP Luna Window & Fonts */
 * {
     font-family: 'Tahoma', 'Segoe UI', sans-serif;
+    color: #000000;
 }
 
 window {
     background-color: #ece9d8;
+    color: #000000;
+}
+
+label {
     color: #000000;
 }
 
@@ -159,6 +167,25 @@ window {
 .xp-msn-body {
     background: linear-gradient(to bottom, #ffffff 0%, #eef3fb 45%, #dce7f7 100%);
     border: 1px solid #7f9db9;
+}
+
+.xp-profile-card {
+    background: linear-gradient(to bottom, #fcfdfe 0%, #eaf2fb 100%);
+    border: 1px solid #b5c7de;
+    border-radius: 4px;
+    padding: 6px;
+    margin: 6px 8px;
+}
+
+.xp-profile-name {
+    color: #001961;
+    font-weight: bold;
+    font-size: 12px;
+}
+
+.xp-profile-status {
+    color: #555555;
+    font-size: 11px;
 }
 
 .xp-login-card {
@@ -230,10 +257,13 @@ window {
 .xp-group-header {
     background: linear-gradient(to right, #e2ecf7 0%, #f4f8fd 100%);
     border-bottom: 1px solid #c2d5eb;
+    border-top: 1px solid #c2d5eb;
+    padding: 3px 6px;
+}
+.xp-group-header label {
     font-weight: bold;
     font-size: 11px;
     color: #0a246a;
-    padding: 3px 6px;
 }
 
 .xp-contact-list-bg, .xp-contact-list-bg viewport {
@@ -244,16 +274,23 @@ window {
 .xp-contact-row {
     background: transparent;
     border: 1px solid transparent;
-    padding: 2px 4px;
-    color: #000000;
+    padding: 3px 4px;
 }
 .xp-contact-row:hover {
     background-color: #e5eef9;
     border-color: #b5d1f2;
 }
-.xp-contact-row:selected {
-    background-color: #316ac5;
-    color: #ffffff;
+.xp-contact-row label {
+    color: #000000;
+}
+.xp-contact-name {
+    color: #001961;
+    font-weight: bold;
+    font-size: 11px;
+}
+.xp-contact-pmsg {
+    color: #555555;
+    font-size: 11px;
 }
 
 .xp-chat-toolbar {
@@ -278,6 +315,18 @@ window {
     color: #000000;
 }
 
+.xp-sec-box {
+    background-color: #fcfdfe;
+    border: 1px solid #b5c7de;
+    border-radius: 3px;
+    padding: 4px 8px;
+    margin-bottom: 4px;
+}
+.xp-sec-box label {
+    color: #444444;
+    font-size: 10px;
+}
+
 .xp-chat-log, .xp-chat-log text {
     background-color: #ffffff;
     color: #000000;
@@ -294,11 +343,25 @@ window {
     font-size: 11px;
 }
 
+/* Authentic MSN Toast Notification */
 .xp-toast-box {
-    background: linear-gradient(to bottom, #f2f7fd 0%, #d8e6f8 100%);
-    border: 1px solid #316ac5;
-    box-shadow: 2px 2px 8px rgba(0,0,0,0.35);
+    background: linear-gradient(to bottom, #f0f6fe 0%, #d2e4f9 45%, #b4d2f5 100%);
+    border: 2px solid #316ac5;
+    border-radius: 4px;
+    box-shadow: 2px 2px 10px rgba(0,0,0,0.5);
     padding: 8px 12px;
+}
+.xp-toast-box label {
+    color: #000000;
+}
+.xp-toast-hdr {
+    color: #002b7a;
+    font-size: 11px;
+    font-weight: bold;
+}
+.xp-toast-msg {
+    color: #000000;
+    font-size: 11px;
 }
 
 .xp-status-pill-online {
@@ -307,16 +370,16 @@ window {
     color: #0277bd;
     font-size: 10px;
     font-weight: bold;
-    padding: 1px 6px;
+    padding: 2px 8px;
     border-radius: 8px;
 }
 
 .xp-status-pill-offline {
     background-color: #f5f5f5;
     border: 1px solid #cccccc;
-    color: #777777;
+    color: #555555;
     font-size: 10px;
-    padding: 1px 6px;
+    padding: 2px 8px;
     border-radius: 8px;
 }
 """
@@ -1050,6 +1113,7 @@ class XpMsnContactListWindow(Gtk.Window):
 
         # 2. User Profile Card
         card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        card.get_style_context().add_class("xp-profile-card")
         card.set_margin_start(8); card.set_margin_end(8)
         card.set_margin_top(8); card.set_margin_bottom(6)
 
@@ -1080,7 +1144,8 @@ class XpMsnContactListWindow(Gtk.Window):
         name_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
         
         dname = self.cfg.get("display_name", "King Geoffrey")
-        self.lbl_name = Gtk.Label(label=f"<b>{GLib.markup_escape_text(dname)}</b>", use_markup=True, xalign=0.0)
+        self.lbl_name = Gtk.Label(label=f"<span color='#001961' font_weight='bold'>{GLib.markup_escape_text(dname)}</span>", use_markup=True, xalign=0.0)
+        self.lbl_name.get_style_context().add_class("xp-profile-name")
         name_row.pack_start(self.lbl_name, False, False, 0)
 
         # Status badge dropdown
@@ -1229,7 +1294,7 @@ class XpMsnContactListWindow(Gtk.Window):
     def on_discord_user_updated(self, u):
         if u:
             name = u.get("globalName") or u.get("username") or "User"
-            self.lbl_name.set_markup(f"<b>{GLib.markup_escape_text(name)}</b>")
+            self.lbl_name.set_markup(f"<span color='#001961' font_weight='bold'>{GLib.markup_escape_text(name)}</span>")
             self.cfg["display_name"] = name
             self.avatar_da.queue_draw()
 
@@ -1317,7 +1382,7 @@ class XpMsnContactListWindow(Gtk.Window):
             # Group header
             hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
             hdr.get_style_context().add_class("xp-group-header")
-            hlbl = Gtk.Label(label=f"▾ {gname} ({len(clist)})", xalign=0.0)
+            hlbl = Gtk.Label(label=f"<span color='#0a246a'><b>▾ {gname} ({len(clist)})</b></span>", use_markup=True, xalign=0.0)
             hdr.pack_start(hlbl, True, True, 2)
             self.contacts_vbox.pack_start(hdr, False, False, 0)
 
@@ -1359,11 +1424,14 @@ class XpMsnContactListWindow(Gtk.Window):
 
                 # Name & Personal message
                 txt_col = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
-                lbl_cname = Gtk.Label(label=c["name"], xalign=0.0)
+                cname_esc = GLib.markup_escape_text(c["name"])
+                lbl_cname = Gtk.Label(label=f"<span color='#001961'><b>{cname_esc}</b></span>", use_markup=True, xalign=0.0)
+                lbl_cname.get_style_context().add_class("xp-contact-name")
                 txt_col.pack_start(lbl_cname, False, False, 0)
                 if c.get("pmsg"):
                     pmsg_esc = GLib.markup_escape_text(c['pmsg'])
-                    lbl_cpmsg = Gtk.Label(label=f"- <span color='#666666'>{pmsg_esc}</span>", use_markup=True, xalign=0.0)
+                    lbl_cpmsg = Gtk.Label(label=f"<span color='#555555'>- {pmsg_esc}</span>", use_markup=True, xalign=0.0)
+                    lbl_cpmsg.get_style_context().add_class("xp-contact-pmsg")
                     txt_col.pack_start(lbl_cpmsg, False, False, 0)
                 rbox.pack_start(txt_col, True, True, 0)
 
@@ -1524,16 +1592,25 @@ class XpMsnChatWindow(Gtk.Window):
         left_vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
 
         # Header: To + Security warning (exact match with media_1793540755051_35913dea.jpg)
-        hdr_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        to_address = contact.get("email") or f"{self.cname} <@{contact.get('username', self.cname)}>"
-        self.lbl_to = Gtk.Label(label=f"<b>To: {GLib.markup_escape_text(to_address)}</b>", use_markup=True, xalign=0.0)
+        to_address = contact.get("email") or (f"{self.cname} <@{contact.get('username', self.cname)}>" if contact.get('username') else self.cname)
+        self.lbl_to = Gtk.Label(label=f"<span color='#000000'>To: <b>{GLib.markup_escape_text(to_address)}</b></span>", use_markup=True, xalign=0.0)
+        self.lbl_to.set_use_underline(False)
+
+        # Security box matching classic MSN
+        sec_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        sec_box.get_style_context().add_class("xp-sec-box")
+        lbl_sec_icon = Gtk.Label(label="<span color='#316ac5'>👤</span>", use_markup=True)
         self.lbl_sec = Gtk.Label(
-            label="<span color='#555555'>👤 Never give out your password or credit card number in an instant message conversation.</span>",
+            label="<span color='#444444'>Never give out your password or credit card number in an instant message conversation.</span>",
             use_markup=True, xalign=0.0
         )
-        hdr_box.pack_start(self.lbl_to, False, False, 0)
-        hdr_box.pack_start(self.lbl_sec, False, False, 0)
-        left_vbox.pack_start(hdr_box, False, False, 0)
+        self.lbl_sec.set_line_wrap(True)
+        self.lbl_sec.set_use_underline(False)
+        sec_box.pack_start(lbl_sec_icon, False, False, 2)
+        sec_box.pack_start(self.lbl_sec, True, True, 0)
+
+        left_vbox.pack_start(self.lbl_to, False, False, 2)
+        left_vbox.pack_start(sec_box, False, False, 2)
 
         # Chat conversation log
         chat_scroll = Gtk.ScrolledWindow()
@@ -1546,10 +1623,11 @@ class XpMsnChatWindow(Gtk.Window):
         self.chat_buf = self.chat_view.get_buffer()
 
         # Text styles
-        self.tag_contact = self.chat_buf.create_tag("contact_nick", foreground="#001961", weight=Pango.Weight.BOLD)
-        self.tag_user = self.chat_buf.create_tag("user_nick", foreground="#b04000", weight=Pango.Weight.BOLD)
-        self.tag_nudge = self.chat_buf.create_tag("nudge", foreground="#b00000", weight=Pango.Weight.BOLD)
-        self.tag_system = self.chat_buf.create_tag("system", foreground="#707070", style=Pango.Style.ITALIC)
+        self.tag_contact = self.chat_buf.create_tag("contact_nick", foreground="#002b7a", weight=Pango.Weight.BOLD, size_points=10)
+        self.tag_user = self.chat_buf.create_tag("user_nick", foreground="#b04000", weight=Pango.Weight.BOLD, size_points=10)
+        self.tag_body = self.chat_buf.create_tag("msg_body", foreground="#000000", size_points=10)
+        self.tag_nudge = self.chat_buf.create_tag("nudge", foreground="#b00000", weight=Pango.Weight.BOLD, size_points=10)
+        self.tag_system = self.chat_buf.create_tag("system", foreground="#555555", style=Pango.Style.ITALIC, size_points=9)
 
         chat_scroll.add(self.chat_view)
         left_vbox.pack_start(chat_scroll, True, True, 0)
@@ -1630,7 +1708,8 @@ class XpMsnChatWindow(Gtk.Window):
 
         # 4. Status Bar
         now_str = time.strftime("%I:%M %p")
-        self.lbl_status = Gtk.Label(label=f"Last message received at {now_str}.", xalign=0.0)
+        self.lbl_status = Gtk.Label(label=f"<span color='#333333'>Last message received at {now_str}.</span>", use_markup=True, xalign=0.0)
+        self.lbl_status.get_style_context().add_class("xp-chat-statusbar")
         self.lbl_status.set_margin_start(10); self.lbl_status.set_margin_bottom(4)
         main_vbox.pack_start(self.lbl_status, False, False, 0)
 
@@ -1748,11 +1827,11 @@ class XpMsnChatWindow(Gtk.Window):
         tag = self.tag_user if is_user else self.tag_contact
         self.chat_buf.insert_with_tags(end_iter, f"{author} says:\n", tag)
         end_iter = self.chat_buf.get_end_iter()
-        self.chat_buf.insert(end_iter, f"  {text}\n\n")
+        self.chat_buf.insert_with_tags(end_iter, f"  {text}\n\n", self.tag_body)
 
         # Update status
         now_str = time.strftime("%I:%M %p")
-        self.lbl_status.set_text(f"Last message received at {now_str}.")
+        self.lbl_status.set_markup(f"<span color='#333333'>Last message received at {now_str}.</span>")
 
         # Auto scroll to bottom
         mark = self.chat_buf.create_mark(None, self.chat_buf.get_end_iter(), False)
@@ -1879,21 +1958,28 @@ class XpMsnToast(Gtk.Window):
         box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         box.get_style_context().add_class("xp-toast-box")
 
-        # Buddy Icon DA
+        # Buddy / Butterfly Icon DA
         icon_da = Gtk.DrawingArea()
-        icon_da.set_size_request(40, 40)
+        icon_da.set_size_request(36, 36)
         def draw_t_buddy(w, cr):
-            draw_3d_buddy_avatar(cr, 20, 20, radius=18)
+            draw_msn_butterfly(cr, 6, 6, size=24)
             return False
         icon_da.connect("draw", draw_t_buddy)
         box.pack_start(icon_da, False, False, 0)
 
         # Text column
         tcol = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        thdr = Gtk.Label(label="<b>MSN Messenger</b>", use_markup=True, xalign=0.0)
+        thdr = Gtk.Label(label="<span color='#002b7a'><b>MSN Messenger</b></span>", use_markup=True, xalign=0.0)
+        thdr.get_style_context().add_class("xp-toast-hdr")
+
         esc_cname = GLib.markup_escape_text(contact_name)
         esc_text = GLib.markup_escape_text(msg_text)
-        tmsg = Gtk.Label(label=f"<b>{esc_cname}</b> {esc_text}", use_markup=True, xalign=0.0)
+        tmsg = Gtk.Label(
+            label=f"<span color='#001961'><b>{esc_cname}</b></span> <span color='#000000'>{esc_text}</span>",
+            use_markup=True,
+            xalign=0.0
+        )
+        tmsg.get_style_context().add_class("xp-toast-msg")
         tcol.pack_start(thdr, False, False, 0)
         tcol.pack_start(tmsg, False, False, 0)
         box.pack_start(tcol, True, True, 0)
@@ -1913,11 +1999,11 @@ class XpMsnToast(Gtk.Window):
         screen = Gdk.Screen.get_default()
         sw = screen.get_width() if screen else 1920
         sh = screen.get_height() if screen else 1080
-        self.set_default_size(260, 75)
-        self.move(sw - 280, sh - 130)
+        self.set_default_size(280, 80)
+        self.move(sw - 300, sh - 140)
 
-        # Auto close after 5 seconds
-        GLib.timeout_add_seconds(5, self.destroy)
+        # Auto close after 6 seconds
+        GLib.timeout_add_seconds(6, self.destroy)
 
     def _on_toast_clicked(self, *args):
         self.destroy()
@@ -1942,7 +2028,7 @@ def main():
     provider = Gtk.CssProvider()
     provider.load_from_data(MSN_CSS.encode())
     Gtk.StyleContext.add_provider_for_screen(
-        Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_USER
     )
 
     mode = sys.argv[1].lower() if len(sys.argv) > 1 else "login"
@@ -1956,8 +2042,9 @@ def main():
             contact["name"] = sys.argv[2]
         win = XpMsnChatWindow(contact, cfg)
     elif mode == "toast":
-        cname = sys.argv[2] if len(sys.argv) > 2 else "William"
-        win = XpMsnToast(cname)
+        cname = sys.argv[2] if len(sys.argv) > 2 else "RayTeGoed"
+        msg = sys.argv[3] if len(sys.argv) > 3 else "says:\nKijk eens naar deze melding!"
+        win = XpMsnToast(cname, msg)
     elif mode == "multi":
         # Launch Buddy List and open 2 separate sample Conversation windows
         cfg = load_config()
