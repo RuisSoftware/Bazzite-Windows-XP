@@ -1080,7 +1080,7 @@ class XpMsnContactListWindow(Gtk.Window):
         name_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
         
         dname = self.cfg.get("display_name", "King Geoffrey")
-        self.lbl_name = Gtk.Label(label=f"<b>{dname}</b>", use_markup=True, xalign=0.0)
+        self.lbl_name = Gtk.Label(label=f"<b>{GLib.markup_escape_text(dname)}</b>", use_markup=True, xalign=0.0)
         name_row.pack_start(self.lbl_name, False, False, 0)
 
         # Status badge dropdown
@@ -1228,8 +1228,8 @@ class XpMsnContactListWindow(Gtk.Window):
 
     def on_discord_user_updated(self, u):
         if u:
-            name = u.get("globalName") or u.get("username")
-            self.lbl_name.set_markup(f"<b>{name}</b>")
+            name = u.get("globalName") or u.get("username") or "User"
+            self.lbl_name.set_markup(f"<b>{GLib.markup_escape_text(name)}</b>")
             self.cfg["display_name"] = name
             self.avatar_da.queue_draw()
 
@@ -1362,7 +1362,8 @@ class XpMsnContactListWindow(Gtk.Window):
                 lbl_cname = Gtk.Label(label=c["name"], xalign=0.0)
                 txt_col.pack_start(lbl_cname, False, False, 0)
                 if c.get("pmsg"):
-                    lbl_cpmsg = Gtk.Label(label=f"- <span color='#666666'>{c['pmsg']}</span>", use_markup=True, xalign=0.0)
+                    pmsg_esc = GLib.markup_escape_text(c['pmsg'])
+                    lbl_cpmsg = Gtk.Label(label=f"- <span color='#666666'>{pmsg_esc}</span>", use_markup=True, xalign=0.0)
                     txt_col.pack_start(lbl_cpmsg, False, False, 0)
                 rbox.pack_start(txt_col, True, True, 0)
 
@@ -1525,7 +1526,7 @@ class XpMsnChatWindow(Gtk.Window):
         # Header: To + Security warning (exact match with media_1793540755051_35913dea.jpg)
         hdr_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         to_address = contact.get("email") or f"{self.cname} <@{contact.get('username', self.cname)}>"
-        self.lbl_to = Gtk.Label(label=f"<b>To: {to_address}</b>", use_markup=True, xalign=0.0)
+        self.lbl_to = Gtk.Label(label=f"<b>To: {GLib.markup_escape_text(to_address)}</b>", use_markup=True, xalign=0.0)
         self.lbl_sec = Gtk.Label(
             label="<span color='#555555'>👤 Never give out your password or credit card number in an instant message conversation.</span>",
             use_markup=True, xalign=0.0
@@ -1890,7 +1891,9 @@ class XpMsnToast(Gtk.Window):
         # Text column
         tcol = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         thdr = Gtk.Label(label="<b>MSN Messenger</b>", use_markup=True, xalign=0.0)
-        tmsg = Gtk.Label(label=f"<b>{contact_name}</b> {msg_text}", use_markup=True, xalign=0.0)
+        esc_cname = GLib.markup_escape_text(contact_name)
+        esc_text = GLib.markup_escape_text(msg_text)
+        tmsg = Gtk.Label(label=f"<b>{esc_cname}</b> {esc_text}", use_markup=True, xalign=0.0)
         tcol.pack_start(thdr, False, False, 0)
         tcol.pack_start(tmsg, False, False, 0)
         box.pack_start(tcol, True, True, 0)
