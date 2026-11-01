@@ -600,3 +600,172 @@ div[aria-label="Verstuur een cadeau"] {
     background: linear-gradient(180deg, #FFF0CF 0%, #FFDF84 45%, #FFD042 50%, #FFE6A0 100%) !important;
     border: 1px solid #E5A01A !important;
 }
+
+/* --------------------------------------------------------------------------
+   12. AUTHENTIC MSN DUAL-AVATAR SIDEBAR & CHAT POLISH
+   -------------------------------------------------------------------------- */
+/* Right profile sidebar -> MSN Avatar Box */
+aside[class*="aside_"],
+[class*="user-profile-sidebar"],
+[class*="outer_c0bea0"] {
+    background: #F0F4FC !important;
+    border-left: 1px solid #7F9DB9 !important;
+    width: 140px !important;
+    min-width: 140px !important;
+    max-width: 140px !important;
+}
+
+[class*="user-profile-sidebar"] [class*="inner_"],
+[class*="outer_c0bea0"] [class*="inner_"] {
+    background: #F0F4FC !important;
+}
+
+/* Hide modern discord badges, full bio, mutual guilds and buttons */
+[class*="user-profile-sidebar"] [class*="body_"],
+[class*="user-profile-sidebar"] [class*="badgeList_"],
+[class*="user-profile-sidebar"] [class*="mutualGuilds_"],
+[class*="user-profile-sidebar"] [class*="mutualFriends_"],
+[class*="user-profile-sidebar"] [class*="activity_"],
+[class*="user-profile-sidebar"] [class*="banner_"],
+[class*="user-profile-sidebar"] button,
+[class*="outer_c0bea0"] [class*="body_"],
+[class*="outer_c0bea0"] [class*="badgeList_"],
+[class*="outer_c0bea0"] [class*="mutualGuilds_"],
+[class*="outer_c0bea0"] [class*="mutualFriends_"],
+[class*="outer_c0bea0"] [class*="activity_"],
+[class*="outer_c0bea0"] [class*="banner_"],
+[class*="outer_c0bea0"] button {
+    display: none !important;
+}
+
+/* MSN Buddy Avatar Box in top right */
+[class*="user-profile-sidebar"] [class*="header_"],
+[class*="outer_c0bea0"] [class*="header_"] {
+    background: #F0F4FC !important;
+    padding: 12px 10px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+}
+
+[class*="user-profile-sidebar"] [class*="avatar_"],
+[class*="outer_c0bea0"] [class*="avatar_"] {
+    width: 96px !important;
+    height: 96px !important;
+    border: 2px solid #7F9DB9 !important;
+    border-radius: 4px !important;
+    box-shadow: 2px 2px 4px rgba(0,0,0,0.15) !important;
+    background: #FFFFFF !important;
+}
+
+[class*="user-profile-sidebar"] foreignObject,
+[class*="outer_c0bea0"] foreignObject {
+    mask: none !important;
+    border-radius: 2px !important;
+}
+
+/* MSN User Avatar Box at bottom right */
+[class*="user-profile-sidebar"]::after,
+[class*="outer_c0bea0"]::after {
+    content: "" !important;
+    display: block !important;
+    width: 96px !important;
+    height: 96px !important;
+    margin: auto auto 16px auto !important;
+    border: 2px solid #7F9DB9 !important;
+    border-radius: 4px !important;
+    background-image: url("https://raw.githubusercontent.com/RuisSoftware/Bazzite-Windows-XP/main/avatars/chess.png") !important;
+    background-size: cover !important;
+    background-position: center !important;
+    box-shadow: 2px 2px 4px rgba(0,0,0,0.15) !important;
+}
+
+/* Compact single-column server bar */
+[class*="guilds_"] {
+    width: 52px !important;
+}
+.vc-betterFolders-sidebar-grid {
+    grid-template-columns: 1fr !important;
+    width: 52px !important;
+}
+
+/* Security alert banner at the top of messages */
+[class*="messagesWrapper_"]::before {
+    content: "👤 Never give out your password or credit card number in an instant message conversation." !important;
+    display: block !important;
+    background: #FFFFE1 !important;
+    border: 1px solid #E6DB55 !important;
+    color: #444444 !important;
+    font-family: 'Tahoma', sans-serif !important;
+    font-size: 11px !important;
+    padding: 5px 10px !important;
+    margin: 8px 16px !important;
+    border-radius: 2px !important;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.05) !important;
+}
+
+/* MSN Formatting Toolbar above chat input */
+[class*="channelTextArea_"]::before {
+    content: "A Lettertype      😊 Emoticons      Achtergronden ▾      ⚡ Aandacht!" !important;
+    display: flex !important;
+    align-items: center !important;
+    padding: 4px 10px !important;
+    background: linear-gradient(180deg, #FFFFFF 0%, #ECE9D8 100%) !important;
+    border-bottom: 1px solid #7F9DB9 !important;
+    font-family: 'Tahoma', sans-serif !important;
+    font-size: 11px !important;
+    font-weight: normal !important;
+    color: #003399 !important;
+    cursor: pointer !important;
+}
+
+/* --------------------------------------------------------------------------
+   13. SERVER CHANNELS & MEMBERS LIST LUNA BLUE STYLING
+   -------------------------------------------------------------------------- */
+[class*="sidebar_"] {
+    background-color: #F0F4FC !important;
+    border-right: 1px solid #7F9DB9 !important;
+}
+[class*="sidebarList_"] {
+    background-color: #F0F4FC !important;
+}
+[class*="container_"][class*="themed_"] {
+    background-color: #ECE9D8 !important;
+}
+
+/* Members List on the right */
+[class*="membersWrap_"],
+[class*="members_"] {
+    background-color: #F0F4FC !important;
+    border-left: 1px solid #7F9DB9 !important;
+}
+[class*="membersGroup_"] {
+    font-family: 'Tahoma', sans-serif !important;
+    font-size: 11px !important;
+    font-weight: bold !important;
+    color: #003399 !important;
+    letter-spacing: normal !important;
+}
+[class*="member_"] {
+    background: transparent !important;
+}
+[class*="member_"]:hover {
+    background-color: #DCEAF9 !important;
+    border-radius: 3px !important;
+}
+[class*="member_"] [class*="name_"] {
+    font-family: 'Tahoma', sans-serif !important;
+    font-size: 11px !important;
+    font-weight: bold !important;
+    color: #001961 !important;
+}
+
+/* Voice connected / User profile bar at bottom of sidebar */
+[class*="panels_"] {
+    background: linear-gradient(180deg, #FFFFFF 0%, #E3EBF7 60%, #D4E2F4 100%) !important;
+    border-top: 1px solid #7F9DB9 !important;
+    border-right: 1px solid #7F9DB9 !important;
+}
+[class*="container_"][class*="connection_"] {
+    background: transparent !important;
+}
