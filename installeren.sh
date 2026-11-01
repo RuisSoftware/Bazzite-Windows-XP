@@ -448,7 +448,7 @@ cat > "$K/.local/share/applications/dev.vencord.Vesktop.desktop" << EOF
 [Desktop Entry]
 Categories=Network;InstantMessaging;
 Comment=All-in-one voice and text chat (Vesktop)
-Exec=flatpak run dev.vencord.Vesktop @@u %U @@
+Exec=flatpak run dev.vencord.Vesktop --remote-debugging-port=9222 @@u %U @@
 GenericName=Discord
 Icon=discord
 Keywords=discord;vencord;electron;chat;

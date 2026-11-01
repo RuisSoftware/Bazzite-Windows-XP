@@ -48,10 +48,6 @@
   flex-direction: column !important;
 }
 
-#titlebar {
-  display: contents !important;
-}
-
 /* ------------------------------------------------------------------------------
    1. AUTHENTIC WINDOWS MENUBAR (Bestand, Bewerken, Beeld, Favorieten, Extra, Help)
    ------------------------------------------------------------------------------ */
@@ -125,10 +121,10 @@
   background-position: left bottom !important;
   border-top: 1px solid #FFFFFF !important;
   border-bottom: 1px solid #D8D2BD !important;
-  padding: 2px 4px !important;
+  padding: 1px 4px !important;
   box-shadow: none !important;
-  display: flex !important;
-  flex-direction: column !important;
+  max-height: 74px !important;
+  overflow: hidden !important;
 }
 
 #nav-bar-customization-target {
@@ -136,133 +132,87 @@
   flex-wrap: wrap !important;
   align-items: center !important;
   width: 100% !important;
+  max-height: 72px !important;
 }
 
-/* Standard Buttons Row (Row 2 of toolbox) */
-#nav-bar .toolbarbutton-1 {
+/* Hide hidden utility buttons, mini-window, smartwindow, window controls in nav-bar */
+#nav-bar :is(
+  [hidden="true"], [hidden], [collapsed="true"],
+  #firefox-view-button,
+  #alltabs-button,
+  #taskbar-tabs-audio,
+  #taskbar-tabs-favicon,
+  #mini-window-audio-button,
+  #mini-window-restore-button,
+  #mini-window-close-button,
+  #smartwindow-ask-button,
+  #document-pip-return-to-opener-button,
+  #nav-bar-overflow-button,
+  #PanelUI-button,
+  .private-browsing-indicator-button,
+  .private-browsing-indicator-with-label,
+  .content-analysis-indicator,
+  .titlebar-buttonbox-container,
+  .titlebar-buttonbox,
+  .titlebar-spacer,
+  [id*="mini-window"],
+  [id*="smartwindow"],
+  toolbarspring,
+  [id^="customizableui-special-spring"]
+) {
+  display: none !important;
+}
+
+/* Standard Buttons Row (Row 2 of toolbox) - ONLY primary navigation buttons */
+#nav-bar :is(#back-button, #forward-button, #stop-button, #reload-button, #stop-reload-button, #home-button, #downloads-button, #unified-extensions-button) {
   order: 1 !important;
   -moz-box-ordinal-group: 1 !important;
   display: flex !important;
   flex-direction: column !important;
   align-items: center !important;
   justify-content: center !important;
-  min-width: 52px !important;
-  min-height: 44px !important;
-  padding: 3px 6px !important;
+  min-width: 48px !important;
+  min-height: 40px !important;
+  max-height: 42px !important;
+  padding: 2px 4px !important;
   margin: 0 1px !important;
   background: transparent !important;
   border: 1px solid transparent !important;
   border-radius: 2px !important;
 }
 
-#nav-bar .toolbarbutton-1:not([disabled="true"]):hover {
+#nav-bar :is(#back-button, #forward-button, #stop-button, #reload-button, #stop-reload-button, #home-button, #downloads-button, #unified-extensions-button):not([disabled="true"]):hover {
   border: 1px solid #316AC5 !important;
   border-image: url("image/toolbar_button.png") 1 1 1 1 !important;
   background: linear-gradient(to bottom, #EBF3FD, #B5D2F6) !important;
 }
 
-#nav-bar .toolbarbutton-1:not([disabled="true"]):active {
+#nav-bar :is(#back-button, #forward-button, #stop-button, #reload-button, #stop-reload-button, #home-button, #downloads-button, #unified-extensions-button):not([disabled="true"]):active {
   border: 1px solid #28559D !important;
   border-image: url("image/toolbar_button_pressed.png") 1 1 1 1 !important;
   background: linear-gradient(to bottom, #9CBDDF, #BED9F8) !important;
 }
 
-#nav-bar .toolbarbutton-1[disabled="true"] {
+#nav-bar :is(#back-button, #forward-button, #stop-button, #reload-button, #stop-reload-button, #home-button, #downloads-button, #unified-extensions-button)[disabled="true"] {
   opacity: 0.5 !important;
 }
 
-#nav-bar .toolbarbutton-1 > .toolbarbutton-text {
+#nav-bar :is(#back-button, #forward-button, #stop-button, #reload-button, #stop-reload-button, #home-button, #downloads-button, #unified-extensions-button) > .toolbarbutton-text {
   display: block !important;
   visibility: visible !important;
   font-family: Tahoma, "Segoe UI", sans-serif !important;
   font-size: 11px !important;
   color: #000000 !important;
-  margin-top: 2px !important;
+  margin-top: 1px !important;
   text-align: center !important;
 }
 
-/* Fallback button text labels for Dutch IE6 experience */
-#back-button > .toolbarbutton-text:empty::after,
-#back-button:not(:has(.toolbarbutton-text))::after {
-  content: "Vorige" !important;
-  font-family: Tahoma, "Segoe UI", sans-serif !important;
-  font-size: 11px !important;
-  color: #000000 !important;
-  margin-top: 1px !important;
-}
-
-#forward-button > .toolbarbutton-text:empty::after,
-#forward-button:not(:has(.toolbarbutton-text))::after {
-  content: "Volgende" !important;
-  font-family: Tahoma, "Segoe UI", sans-serif !important;
-  font-size: 11px !important;
-  color: #000000 !important;
-  margin-top: 1px !important;
-}
-
-#home-button > .toolbarbutton-text:empty::after,
-#home-button:not(:has(.toolbarbutton-text))::after {
-  content: "Startpagina" !important;
-  font-family: Tahoma, "Segoe UI", sans-serif !important;
-  font-size: 11px !important;
-  color: #000000 !important;
-  margin-top: 1px !important;
-}
-
-#search-button > .toolbarbutton-text:empty::after,
-#find-button > .toolbarbutton-text:empty::after,
-#find-button:not(:has(.toolbarbutton-text))::after {
-  content: "Zoeken" !important;
-  font-family: Tahoma, "Segoe UI", sans-serif !important;
-  font-size: 11px !important;
-  color: #000000 !important;
-  margin-top: 1px !important;
-}
-
-#bookmarks-menu-button > .toolbarbutton-text:empty::after,
-#library-button > .toolbarbutton-text:empty::after,
-#library-button:not(:has(.toolbarbutton-text))::after {
-  content: "Favorieten" !important;
-  font-family: Tahoma, "Segoe UI", sans-serif !important;
-  font-size: 11px !important;
-  color: #000000 !important;
-  margin-top: 1px !important;
-}
-
-#history-panelmenu > .toolbarbutton-text:empty::after,
-#history-panelmenu:not(:has(.toolbarbutton-text))::after {
-  content: "Geschiedenis" !important;
-  font-family: Tahoma, "Segoe UI", sans-serif !important;
-  font-size: 11px !important;
-  color: #000000 !important;
-  margin-top: 1px !important;
-}
-
-#print-button > .toolbarbutton-text:empty::after,
-#print-button:not(:has(.toolbarbutton-text))::after {
-  content: "Afdrukken" !important;
-  font-family: Tahoma, "Segoe UI", sans-serif !important;
-  font-size: 11px !important;
-  color: #000000 !important;
-  margin-top: 1px !important;
-}
-
-#stop-reload-button[displaystop]::after,
-#stop-button > .toolbarbutton-text:empty::after {
-  content: "Stop" !important;
-  font-family: Tahoma, "Segoe UI", sans-serif !important;
-  font-size: 11px !important;
-  color: #000000 !important;
-  margin-top: 1px !important;
-}
-
-#stop-reload-button:not([displaystop])::after,
-#reload-button > .toolbarbutton-text:empty::after {
-  content: "Vernieuwen" !important;
-  font-family: Tahoma, "Segoe UI", sans-serif !important;
-  font-size: 11px !important;
-  color: #000000 !important;
-  margin-top: 1px !important;
+/* Extension buttons in row 1 are compact */
+#nav-bar .toolbarbutton-1:not(:is(#back-button, #forward-button, #stop-button, #reload-button, #stop-reload-button, #home-button, #downloads-button, #unified-extensions-button)) {
+  order: 1 !important;
+  min-height: 24px !important;
+  max-height: 28px !important;
+  padding: 2px 3px !important;
 }
 
 /* Toolbar button handle on the left of buttons */
@@ -351,10 +301,13 @@
   order: 100 !important;
   flex-basis: 100% !important;
   width: 100% !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  max-height: 28px !important;
   display: flex !important;
   align-items: center !important;
-  margin-top: 3px !important;
-  padding-top: 3px !important;
+  margin-top: 1px !important;
+  padding: 0 !important;
   border-top: 1px solid #FFFFFF !important;
   box-shadow: 0 -1px 0 #D8D2BD !important;
   max-width: none !important;
@@ -486,16 +439,16 @@
    5. TABS TOOLBAR (Classic Windows XP Folder Tabs, Below Address/Links Bar)
    ------------------------------------------------------------------------------ */
 #TabsToolbar {
-  order: 10 !important;
-  -moz-box-ordinal-group: 10 !important;
+  order: 4 !important;
+  -moz-box-ordinal-group: 4 !important;
   background-color: #ECE9D8 !important;
   border-top: 1px solid #919B9C !important;
   padding-left: 4px !important;
   min-height: 27px !important;
+  max-height: 28px !important;
 }
 
-#TabsToolbar .titlebar-buttonbox-container,
-#firefox-view-button {
+#TabsToolbar :is(.titlebar-buttonbox-container, #firefox-view-button, .titlebar-spacer, [id*="mini-window"]) {
   display: none !important;
 }
 
