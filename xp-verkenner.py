@@ -20,6 +20,9 @@ import json
 import cairo
 import shutil
 import subprocess
+import math
+import threading
+import time
 import gi
 
 gi.require_version("Gtk", "3.0")
@@ -30,23 +33,56 @@ from gi.repository import Gtk, Gdk, GdkPixbuf, Pango, GLib, Gio
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ICONS_DIR = os.path.join(BASE_DIR, "package", "contents", "images", "icons")
 if not os.path.isdir(ICONS_DIR):
+    ICONS_DIR = os.path.join(BASE_DIR, "icons")
+if not os.path.isdir(ICONS_DIR):
+    ICONS_DIR = os.path.expanduser("~/.local/share/xp-startknop/icons")
+if not os.path.isdir(ICONS_DIR):
     ICONS_DIR = os.path.expanduser(
         "~/.local/share/plasma/plasmoids/nl.steelhull.xpstart/contents/images/icons"
+    )
+
+ROVER_DIR = os.path.join(BASE_DIR, "package", "contents", "images", "rover")
+if not os.path.isdir(ROVER_DIR):
+    ROVER_DIR = os.path.join(BASE_DIR, "rover")
+if not os.path.isdir(ROVER_DIR):
+    ROVER_DIR = os.path.expanduser("~/.local/share/xp-startknop/rover")
+if not os.path.isdir(ROVER_DIR):
+    ROVER_DIR = os.path.expanduser(
+        "~/.local/share/plasma/plasmoids/nl.steelhull.xpstart/contents/images/rover"
     )
 
 REAL_SYSTEMSETTINGS = "/usr/bin/systemsettings"
 
 
 def load_pixbuf(name, size=32):
-    path = os.path.join(ICONS_DIR, name)
-    if os.path.exists(path):
+    if not name:
+        return None
+    if os.path.isabs(name) and os.path.exists(name):
         try:
-            return GdkPixbuf.Pixbuf.new_from_file_at_size(path, size, size)
+            return GdkPixbuf.Pixbuf.new_from_file_at_size(name, size, size)
         except Exception:
             pass
+    for d in (
+        ICONS_DIR,
+        ROVER_DIR,
+        os.path.expanduser("~/.local/share/xp-startknop/icons"),
+        os.path.expanduser("~/.local/share/xp-startknop/rover"),
+    ):
+        path = os.path.join(d, name)
+        if os.path.exists(path):
+            try:
+                pb = GdkPixbuf.Pixbuf.new_from_file_at_size(path, size, size)
+                if pb and (pb.get_width() > size or pb.get_height() > size):
+                    pb = pb.scale_simple(size, size, GdkPixbuf.InterpType.BILINEAR)
+                return pb
+            except Exception:
+                pass
     theme = Gtk.IconTheme.get_default()
     try:
-        return theme.load_icon(name.replace(".svg", ""), size, 0)
+        pb = theme.load_icon(name.replace(".svg", "").replace(".png", ""), size, 0)
+        if pb and (pb.get_width() > size or pb.get_height() > size):
+            pb = pb.scale_simple(size, size, GdkPixbuf.InterpType.BILINEAR)
+        return pb
     except Exception:
         return None
 
@@ -67,6 +103,10 @@ def run_cmd(cmd):
 
 def play_xp_sound(name="klick.wav"):
     for snd_dir in (
+        ROVER_DIR,
+        os.path.join(BASE_DIR, "sounds"),
+        os.path.expanduser("~/.local/share/xp-startknop/sounds"),
+        os.path.expanduser("~/.local/share/xp-startknop/rover"),
         os.path.expanduser("~/.local/share/sounds/WinXPsound/stereo"),
         os.path.expanduser("~/.local/share/sounds/XPLuna Sounds/stereo"),
     ):
@@ -449,6 +489,59 @@ notebook header tabs tab:checked {
 frame > border {
     border: 1px solid #d0d0bf;
     border-radius: 3px;
+}
+
+/* Windows XP Search Companion */
+.xp-search-pane {
+    background: linear-gradient(to bottom, #6d8edb, #557ec9);
+    border-right: 1px solid #4062a8;
+}
+.xp-search-pane-header {
+    background: linear-gradient(to right, #4060ab, #5a7ecb);
+    border-bottom: 1px solid #284488;
+    padding: 4px 8px;
+    color: #ffffff;
+    font-weight: bold;
+    font-size: 11px;
+}
+.xp-speech-bubble {
+    background-color: #f3f6fd;
+    border: 1px solid #7899db;
+    border-radius: 8px;
+    padding: 10px 10px;
+    margin: 6px 8px 0px 8px;
+}
+.xp-search-link {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 2px 2px;
+}
+.xp-search-link label {
+    color: #001f7a;
+    font-size: 11px;
+}
+.xp-search-link:hover label {
+    color: #1f57d6;
+    text-decoration: underline;
+}
+.xp-subhead {
+    color: #333333;
+    font-weight: bold;
+    font-size: 11px;
+    padding-top: 6px;
+    padding-bottom: 2px;
+}
+.xp-btn-signin {
+    background-image: linear-gradient(to bottom, #43a12a, #2e8b15 50%, #206d0b);
+    border: 1px solid #165604;
+    border-radius: 3px;
+    color: #ffffff;
+    font-weight: bold;
+    padding: 3px 14px;
+}
+.xp-btn-signin:hover {
+    background-image: linear-gradient(to bottom, #54c236, #3aa91c 50%, #27830e);
 }
 """
 
@@ -1792,7 +1885,7 @@ class XpExplorerWindow(Gtk.Window):
         tbar.pack_start(self.btn_up, False, False, 0)
         tbar.pack_start(self._make_vsep(), False, False, 2)
 
-        btn_search = self._make_toolbtn("search.svg", "Search", lambda: run_cmd("krunner"))
+        btn_search = self._make_toolbtn("search.svg", "Search", self.open_search_companion)
         btn_folders = self._make_toolbtn(
             "folder.svg", "Folders", lambda: open_in_dolphin(os.path.expanduser("~"))
         )
@@ -1954,11 +2047,26 @@ class XpExplorerWindow(Gtk.Window):
             self.history_idx += 1
             self.render_current_page()
 
+    def open_search_companion(self):
+        play_xp_sound("klick.wav")
+        cur = self.history[self.history_idx] if self.history else ""
+        init_d = cur if (cur and os.path.isdir(cur)) else None
+        win = XpSearchCompanionWindow(initial_query="", initial_dir=init_d)
+        win.show_all()
+
     def go_up(self):
         cur = self.history[self.history_idx]
         if cur.startswith("cat:"):
             self.navigate("configuratiescherm")
         elif cur == "configuratiescherm":
+            self.navigate("computer")
+        elif os.path.isdir(cur):
+            p = os.path.dirname(os.path.abspath(cur))
+            if p and p != cur and os.path.isdir(p):
+                self.navigate(p)
+            else:
+                self.navigate("computer")
+        else:
             self.navigate("computer")
 
     def toggle_cp_mode(self):
@@ -1979,6 +2087,8 @@ class XpExplorerWindow(Gtk.Window):
             self.navigate("computer")
         elif low in ("configuratiescherm", "control panel"):
             self.navigate("configuratiescherm")
+        elif os.path.isdir(txt):
+            self.navigate(txt)
         elif os.path.isdir(os.path.expanduser(txt)):
             open_in_dolphin(os.path.expanduser(txt))
 
@@ -2015,6 +2125,8 @@ class XpExplorerWindow(Gtk.Window):
         elif cur.startswith("cat:"):
             idx = int(cur.split(":", 1)[1])
             self._render_category_detail(idx)
+        elif os.path.isdir(cur):
+            self._render_folder(cur)
 
         self.sidebar_box.show_all()
         self.content_holder.show_all()
@@ -2123,7 +2235,10 @@ class XpExplorerWindow(Gtk.Window):
 
                 def on_click(_, p=target_path, t=label_txt, d=detail_info):
                     self.status_lbl.set_text(f"{t}  —  {d.replace(chr(10), ' | ')}")
-                    open_in_dolphin(p)
+                    if os.path.isdir(p):
+                        self.navigate(p)
+                    else:
+                        open_in_dolphin(p)
 
                 btn.connect("clicked", on_click)
                 flow.add(btn)
@@ -2316,6 +2431,154 @@ class XpExplorerWindow(Gtk.Window):
 
         view.pack_start(list_box, False, False, 0)
         self.content_holder.pack_start(view, True, True, 0)
+
+
+
+    def _render_folder(self, folder_path):
+        folder_path = os.path.abspath(folder_path)
+        folder_name = os.path.basename(folder_path) or folder_path
+        self.set_title(folder_name)
+        pb = load_pixbuf("folder.svg", 24)
+        if pb:
+            self.set_icon(pb)
+        self.addr_icon.set_from_pixbuf(load_pixbuf("folder.svg", 16))
+        self.addr_entry.set_text(folder_path)
+
+        self.sidebar_box.pack_start(
+            self._make_card(
+                "File and Folder Tasks",
+                [
+                    ("folder.svg", "Make a new folder", lambda: self._create_new_folder(folder_path)),
+                    ("search.svg", "Search this folder", lambda: self._search_this_folder(folder_path)),
+                ],
+                dark_header=True,
+                header_icon="folder.svg"
+            ),
+            False, False, 0
+        )
+        self.sidebar_box.pack_start(
+            self._make_card(
+                "Other Places",
+                [
+                    ("computer.svg", "My Computer", lambda: self.navigate("computer")),
+                    ("docs.svg", "My Documents", lambda: self.navigate(os.path.expanduser("~/Documenten"))),
+                    ("folder-shared.svg", "Shared Documents", lambda: self.navigate(os.path.expanduser("~/Openbaar"))),
+                    ("controlpanel.svg", "Control Panel", lambda: self.navigate("configuratiescherm")),
+                ]
+            ),
+            False, False, 0
+        )
+
+        try:
+            entries = sorted(list(os.scandir(folder_path)), key=lambda e: (not e.is_dir(), e.name.lower()))
+        except Exception:
+            entries = []
+
+        self.sidebar_box.pack_start(
+            self._make_card(
+                "Details",
+                [(folder_name, True), ("File Folder", False), (f"{len(entries)} items", False)]
+            ),
+            False, False, 0
+        )
+
+        view = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        view.get_style_context().add_class("xp-white-view")
+        view.set_vexpand(True)
+
+        flow = Gtk.FlowBox()
+        flow.set_max_children_per_line(4)
+        flow.set_min_children_per_line(2)
+        flow.set_selection_mode(Gtk.SelectionMode.NONE)
+        flow.set_margin_start(10)
+        flow.set_margin_top(8)
+        flow.set_margin_bottom(8)
+
+        for entry in entries:
+            name = entry.name
+            if name.startswith("."):
+                continue
+            is_dir = entry.is_dir()
+            item_path = entry.path
+
+            if is_dir:
+                ic = "folder.svg"
+                sub_txt = "File Folder"
+            else:
+                low_n = name.lower()
+                if low_n.endswith((".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg")):
+                    ic = "pics.svg"
+                    sub_txt = "Image File"
+                elif low_n.endswith((".mp3", ".wav", ".ogg", ".flac")):
+                    ic = "music.svg"
+                    sub_txt = "Audio File"
+                elif low_n.endswith((".txt", ".md", ".log")):
+                    ic = "notepad.svg"
+                    sub_txt = "Text Document"
+                elif low_n.endswith((".desktop", ".sh")):
+                    ic = "defapps.svg"
+                    sub_txt = "Application"
+                elif low_n.endswith((".iso", ".img")):
+                    ic = "cdrom.svg"
+                    sub_txt = "Disk Image"
+                else:
+                    ic = "docs.svg"
+                    sub_txt = "Document"
+
+            btn = Gtk.Button()
+            btn.get_style_context().add_class("xp-item-btn")
+            btn.set_size_request(200, 50)
+            hb = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            hb.pack_start(make_icon(ic, 32), False, False, 0)
+            vb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+            lbl = Gtk.Label(label=name, xalign=0)
+            lbl.set_ellipsize(Pango.EllipsizeMode.END)
+            lbl.set_max_width_chars(18)
+            sub_lbl = Gtk.Label(label=f"<small><span color='#666666'>{sub_txt}</span></small>", use_markup=True, xalign=0)
+            vb.pack_start(lbl, False, False, 0)
+            vb.pack_start(sub_lbl, False, False, 0)
+            hb.pack_start(vb, True, True, 0)
+            btn.add(hb)
+
+            def on_item_click(_, p=item_path, d=is_dir):
+                if d:
+                    self.navigate(p)
+                else:
+                    run_cmd(["xdg-open", p])
+
+            btn.connect("clicked", on_item_click)
+            flow.add(btn)
+
+        view.pack_start(flow, False, False, 0)
+        self.content_holder.pack_start(view, True, True, 0)
+        self.status_lbl.set_text(f"{len(entries)} objects  —  {folder_path}")
+
+    def _create_new_folder(self, base_path):
+        dlg = Gtk.Dialog(title="New Folder", parent=self, flags=0)
+        dlg.set_default_size(300, 120)
+        dlg.add_button("Cancel", Gtk.ResponseType.CANCEL)
+        dlg.add_button("OK", Gtk.ResponseType.OK)
+        box = dlg.get_content_area()
+        box.set_margin_start(14); box.set_margin_end(14); box.set_margin_top(10)
+        lbl = Gtk.Label(label="Type a name for the new folder:", xalign=0)
+        box.pack_start(lbl, False, False, 4)
+        ent = Gtk.Entry()
+        ent.set_text("New Folder")
+        box.pack_start(ent, False, False, 4)
+        dlg.show_all()
+        if dlg.run() == Gtk.ResponseType.OK:
+            nname = ent.get_text().strip()
+            if nname:
+                try:
+                    os.makedirs(os.path.join(base_path, nname), exist_ok=True)
+                    self.render_current_page()
+                except Exception:
+                    pass
+        dlg.destroy()
+
+    def _search_this_folder(self, target_dir):
+        win = XpSearchCompanionWindow(initial_query="", initial_dir=target_dir)
+        win.show_all()
 
 
 def _sni_get_prop(bus, svc, path, prop, timeout_ms=300):
@@ -2626,6 +2889,734 @@ def sni_menu(svc, path, menu_path="/com/canonical/dbusmenu", target_x=None, targ
     win.move(px, py)
     win.present()
     Gtk.main()
+
+
+
+class XpSearchCompanionWindow(Gtk.Window):
+    def __init__(self, initial_query="", initial_dir=None):
+        super().__init__(title="Search Results")
+        self.set_default_size(880, 610)
+        self.set_position(Gtk.WindowPosition.CENTER)
+
+        pb = load_pixbuf("search.svg", 24)
+        if pb:
+            self.set_icon(pb)
+
+        self.initial_dir = initial_dir
+        self.is_searching = False
+        self.search_thread = None
+        self.stop_requested = False
+        self.search_mode = "all"  # all, media, documents, apps
+        self.apps_index = self._index_installed_apps()
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        root.get_style_context().add_class("xp-window")
+        self.add(root)
+
+        # 1. Menubar
+        mbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        mbar.get_style_context().add_class("xp-menubar")
+        for m in ("File", "Edit", "View", "Favorites", "Tools", "Help"):
+            b = Gtk.Button(label=m)
+            b.get_style_context().add_class("xp-menubar-btn")
+            if m == "File":
+                b.connect("clicked", lambda *_: self.destroy())
+            mbar.pack_start(b, False, False, 0)
+        flag_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        flag_box.pack_start(make_icon("xp-flag.svg", 22), False, False, 0)
+        mbar.pack_end(flag_box, False, False, 6)
+        root.pack_start(mbar, False, False, 0)
+
+        # 2. Toolbar
+        tbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
+        tbar.get_style_context().add_class("xp-toolbar")
+        tbar.pack_start(self._make_tb("back.svg", "Back  ▾", lambda: self.go_back()), False, False, 0)
+        sep = Gtk.Separator(orientation=Gtk.Orientation.VERTICAL)
+        tbar.pack_start(sep, False, False, 2)
+        btn_search = self._make_tb("search.svg", "Search", lambda: self.show_page_options())
+        tbar.pack_start(btn_search, False, False, 0)
+        btn_folders = self._make_tb("folder.svg", "Folders", lambda: open_in_dolphin(os.path.expanduser("~")))
+        tbar.pack_start(btn_folders, False, False, 0)
+        root.pack_start(tbar, False, False, 0)
+
+        # 3. Addressbar
+        abar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+        abar.get_style_context().add_class("xp-addressbar")
+        albl = Gtk.Label(label="Address")
+        albl.set_margin_start(4)
+        abar.pack_start(albl, False, False, 0)
+        abox = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+        abox.pack_start(make_icon("search.svg", 16), False, False, 2)
+        self.aent = Gtk.Entry()
+        self.aent.get_style_context().add_class("xp-entry")
+        self.aent.set_text("Search Results")
+        self.aent.set_editable(False)
+        abox.pack_start(self.aent, True, True, 0)
+        abar.pack_start(abox, True, True, 0)
+        btn_go = Gtk.Button(label="Go")
+        btn_go.get_style_context().add_class("xp-btn-luna")
+        btn_go.connect("clicked", lambda *_: self.start_search())
+        abar.pack_start(btn_go, False, False, 4)
+        root.pack_start(abar, False, False, 0)
+
+        # 4. Body (Left Search Companion Pane + Right Content)
+        body = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        root.pack_start(body, True, True, 0)
+
+        # Left Pane
+        side_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        side_box.set_size_request(245, -1)
+        side_box.get_style_context().add_class("xp-search-pane")
+
+        # Search Companion Header
+        sc_hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        sc_hdr.get_style_context().add_class("xp-search-pane-header")
+        lbl_sc = Gtk.Label(label="Search Companion", xalign=0)
+        sc_hdr.pack_start(lbl_sc, True, True, 0)
+        btn_x = Gtk.Button(label="✕")
+        btn_x.get_style_context().add_class("xp-search-link")
+        btn_x.connect("clicked", lambda *_: self.destroy())
+        sc_hdr.pack_end(btn_x, False, False, 0)
+        side_box.pack_start(sc_hdr, False, False, 0)
+
+        # Speech Bubble Stack
+        self.bubble = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self.bubble.get_style_context().add_class("xp-speech-bubble")
+
+        self.bubble_stack = Gtk.Stack()
+        self.bubble_stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        self.bubble.pack_start(self.bubble_stack, True, True, 0)
+
+        # Page 1: Options
+        self.page_options = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        lbl_opt_title = Gtk.Label(label="<b>What do you want to search for?</b>", use_markup=True, xalign=0)
+        self.page_options.pack_start(lbl_opt_title, False, False, 4)
+
+        b_media = self._make_link("xp-search-arrow.png", "Pictures, music, or video", lambda: self.switch_to_criteria("media"))
+        b_docs = self._make_link("xp-search-arrow.png", "Documents (word processing, spreadsheet, etc.)", lambda: self.switch_to_criteria("documents"))
+        b_all = self._make_link("xp-search-arrow.png", "All files and folders", lambda: self.switch_to_criteria("all"))
+        b_apps = self._make_link("xp-search-arrow.png", "Programs & Apps (Instant)", lambda: self.switch_to_criteria("apps"))
+        b_help = self._make_link("help.svg", "Information in Help and Support Center", lambda: self.open_help())
+
+        for b in (b_media, b_docs, b_all, b_apps, b_help):
+            self.page_options.pack_start(b, False, False, 1)
+
+        subhead = Gtk.Label(label="<b>You may also want to...</b>", use_markup=True, xalign=0)
+        subhead.get_style_context().add_class("xp-subhead")
+        self.page_options.pack_start(subhead, False, False, 4)
+
+        b_net = self._make_link("search.svg", "Search the Internet", lambda: run_cmd(["xdg-open", "https://google.com"]))
+        b_pref = self._make_link("notepad.svg", "Change preferences", lambda: self.switch_to_criteria("all"))
+        self.page_options.pack_start(b_net, False, False, 1)
+        self.page_options.pack_start(b_pref, False, False, 1)
+
+        self.bubble_stack.add_named(self.page_options, "options")
+
+        # Page 2: Criteria
+        self.page_criteria = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
+        self.lbl_crit_title = Gtk.Label(label="<b>Search by any or all of the criteria below.</b>", use_markup=True, xalign=0)
+        self.lbl_crit_title.set_line_wrap(True)
+        self.lbl_crit_title.set_max_width_chars(26)
+        self.page_criteria.pack_start(self.lbl_crit_title, False, False, 2)
+
+        lbl_fn = Gtk.Label(label="All or part of the file name:", xalign=0)
+        self.page_criteria.pack_start(lbl_fn, False, False, 0)
+        self.entry_name = Gtk.Entry()
+        self.entry_name.get_style_context().add_class("xp-entry")
+        self.entry_name.connect("changed", self._on_entry_changed)
+        self.entry_name.connect("activate", lambda *_: self.start_search())
+        self.page_criteria.pack_start(self.entry_name, False, False, 2)
+
+        self.lbl_content = Gtk.Label(label="A word or phrase in the file:", xalign=0)
+        self.page_criteria.pack_start(self.lbl_content, False, False, 0)
+        self.entry_content = Gtk.Entry()
+        self.entry_content.get_style_context().add_class("xp-entry")
+        self.entry_content.connect("activate", lambda *_: self.start_search())
+        self.page_criteria.pack_start(self.entry_content, False, False, 2)
+
+        lbl_look = Gtk.Label(label="Look in:", xalign=0)
+        self.page_criteria.pack_start(lbl_look, False, False, 0)
+        self.cb_scope = Gtk.ComboBoxText()
+        for loc in ("Entire Computer", "Home Folder (~)", "Documents", "Downloads", "Desktop"):
+            self.cb_scope.append_text(loc)
+        self.cb_scope.set_active(1)
+        self.page_criteria.pack_start(self.cb_scope, False, False, 4)
+
+        crit_btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.btn_search = Gtk.Button(label="Search")
+        self.btn_search.get_style_context().add_class("xp-btn-signin")
+        self.btn_search.connect("clicked", lambda *_: self.start_search())
+        crit_btn_box.pack_start(self.btn_search, True, True, 0)
+
+        self.btn_crit_back = Gtk.Button(label="◂ Back")
+        self.btn_crit_back.get_style_context().add_class("xp-btn-luna")
+        self.btn_crit_back.connect("clicked", lambda *_: self.show_page_options())
+        crit_btn_box.pack_start(self.btn_crit_back, False, False, 0)
+        self.page_criteria.pack_start(crit_btn_box, False, False, 4)
+
+        self.bubble_stack.add_named(self.page_criteria, "criteria")
+
+        # Page 3: Searching
+        self.page_searching = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
+        self.lbl_searching_title = Gtk.Label(label="<b>Searching...</b>", use_markup=True, xalign=0)
+        self.lbl_searching_title.set_line_wrap(True)
+        self.lbl_searching_title.set_max_width_chars(26)
+        self.page_searching.pack_start(self.lbl_searching_title, False, False, 2)
+
+        self.lbl_searching_info = Gtk.Label(
+            label="• Looking in selected folders\n• Searching system files...",
+            xalign=0
+        )
+        self.lbl_searching_info.set_line_wrap(True)
+        self.lbl_searching_info.set_max_width_chars(26)
+        self.page_searching.pack_start(self.lbl_searching_info, False, False, 2)
+
+        self.prog_bar = Gtk.ProgressBar()
+        self.prog_bar.set_margin_top(6)
+        self.prog_bar.set_margin_bottom(6)
+        self.page_searching.pack_start(self.prog_bar, False, False, 0)
+
+        btn_stop = Gtk.Button(label="Stop")
+        btn_stop.get_style_context().add_class("xp-btn-luna")
+        btn_stop.connect("clicked", lambda *_: self.stop_search())
+        self.page_searching.pack_start(btn_stop, False, False, 4)
+
+        self.bubble_stack.add_named(self.page_searching, "searching")
+
+        # Page 4: Finished
+        self.page_finished = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
+        self.lbl_fin_title = Gtk.Label(label="<b>Search Complete</b>", use_markup=True, xalign=0)
+        self.lbl_fin_title.set_line_wrap(True)
+        self.lbl_fin_title.set_max_width_chars(26)
+        self.page_finished.pack_start(self.lbl_fin_title, False, False, 2)
+
+        b_fin_yes = self._make_link("xp-search-arrow.png", "Yes, finished searching", lambda: self.on_finished_confirm())
+        self.page_finished.pack_start(b_fin_yes, False, False, 2)
+
+        fin_sub = Gtk.Label(label="<b>No, refine this search and...</b>", use_markup=True, xalign=0)
+        fin_sub.get_style_context().add_class("xp-subhead")
+        self.page_finished.pack_start(fin_sub, False, False, 2)
+
+        b_fin_change = self._make_link("xp-search-arrow.png", "Change file name or keywords", lambda: self.bubble_stack.set_visible_child_name("criteria"))
+        self.page_finished.pack_start(b_fin_change, False, False, 2)
+
+        btn_fin_back = Gtk.Button(label="◂ Back")
+        btn_fin_back.get_style_context().add_class("xp-btn-luna")
+        btn_fin_back.connect("clicked", lambda *_: self.show_page_options())
+        self.page_finished.pack_start(btn_fin_back, False, False, 4)
+
+        self.bubble_stack.add_named(self.page_finished, "finished")
+
+        side_box.pack_start(self.bubble, False, False, 0)
+
+        # Bubble speech pointer triangle
+        tail_da = Gtk.DrawingArea()
+        tail_da.set_size_request(245, 14)
+        def on_draw_tail(w, cr):
+            cr.set_source_rgb(0.95, 0.965, 0.99)
+            cr.move_to(35, 0)
+            cr.line_to(48, 12)
+            cr.line_to(55, 0)
+            cr.close_path()
+            cr.fill_preserve()
+            cr.set_source_rgb(0.47, 0.60, 0.86)
+            cr.set_line_width(1.0)
+            cr.stroke()
+            return False
+        tail_da.connect("draw", on_draw_tail)
+        side_box.pack_start(tail_da, False, False, 0)
+
+        # Spacer to push Rover to bottom
+        side_box.pack_start(Gtk.Box(), True, True, 0)
+
+        # Rover EventBox
+        self.rover_ev = Gtk.EventBox()
+        self.rover_ev.set_margin_start(25)
+        self.rover_ev.set_margin_bottom(8)
+        self.rover_ev.connect("button-press-event", self._on_rover_clicked)
+        self.rover_img = Gtk.Image()
+        self.set_rover_pose("sit")
+        self.rover_ev.add(self.rover_img)
+        side_box.pack_start(self.rover_ev, False, False, 0)
+
+        body.pack_start(side_box, False, False, 0)
+
+        # Right Content Area (Stack: Watermark vs TreeView)
+        self.right_stack = Gtk.Stack()
+        self.right_stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+
+        # 1. Watermark Page
+        self.page_watermark = Gtk.DrawingArea()
+        def on_draw_wm(w, cr):
+            width = w.get_allocated_width()
+            height = w.get_allocated_height()
+            cr.set_source_rgb(1.0, 1.0, 1.0)
+            cr.rectangle(0, 0, width, height)
+            cr.fill()
+
+            cr.set_source_rgb(0.0, 0.0, 0.0)
+            cr.select_font_face("Tahoma", 0, 0)
+            cr.set_font_size(11)
+            cr.move_to(16, 26)
+            cr.show_text("To start your search, follow the instructions in the left pane.")
+
+            # Watermark Magnifying Glass in bottom right
+            mg_x = width - 150
+            mg_y = height - 150
+            cr.save()
+            cr.translate(mg_x, mg_y)
+            cr.set_source_rgba(0.86, 0.89, 0.95, 0.45)
+            cr.set_line_width(12)
+            cr.arc(42, 42, 40, 0, 2 * math.pi)
+            cr.stroke()
+            cr.set_source_rgba(0.93, 0.95, 0.98, 0.3)
+            cr.arc(42, 42, 34, 0, 2 * math.pi)
+            cr.fill()
+            cr.set_line_cap(1)
+            cr.set_line_width(16)
+            cr.move_to(70, 70)
+            cr.line_to(120, 120)
+            cr.stroke()
+            cr.restore()
+            return False
+
+        self.page_watermark.connect("draw", on_draw_wm)
+        self.right_stack.add_named(self.page_watermark, "watermark")
+
+        # 2. Results Page (TreeView)
+        res_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.store = Gtk.ListStore(GdkPixbuf.Pixbuf, str, str, str, str, str, str, bool)
+        self.tree = Gtk.TreeView(model=self.store)
+        self.tree.set_rules_hint(True)
+        self.tree.connect("row-activated", self._on_row_activated)
+        self.tree.connect("button-press-event", self._on_tree_button_press)
+
+        col_name = Gtk.TreeViewColumn("Name")
+        col_name.set_resizable(True)
+        col_name.set_min_width(220)
+        col_name.set_sort_column_id(1)
+        r_pix = Gtk.CellRendererPixbuf()
+        r_txt = Gtk.CellRendererText()
+        col_name.pack_start(r_pix, False)
+        col_name.pack_start(r_txt, True)
+        col_name.add_attribute(r_pix, "pixbuf", 0)
+        col_name.add_attribute(r_txt, "text", 1)
+        self.tree.append_column(col_name)
+
+        for col_idx, col_title, min_w in (
+            (2, "In Folder", 220),
+            (3, "Size", 80),
+            (4, "Type", 120),
+            (5, "Date Modified", 130),
+        ):
+            c = Gtk.TreeViewColumn(col_title, Gtk.CellRendererText(), text=col_idx)
+            c.set_resizable(True)
+            c.set_min_width(min_w)
+            c.set_sort_column_id(col_idx)
+            self.tree.append_column(c)
+
+        scroll = Gtk.ScrolledWindow()
+        scroll.add(self.tree)
+        res_box.pack_start(scroll, True, True, 0)
+        self.right_stack.add_named(res_box, "results")
+
+        body.pack_start(self.right_stack, True, True, 0)
+
+        # 5. Status Bar
+        self.sbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        self.sbar.get_style_context().add_class("xp-status-bar")
+        self.lbl_status = Gtk.Label(label="0 objects", xalign=0)
+        self.sbar.pack_start(self.lbl_status, True, True, 4)
+        root.pack_start(self.sbar, False, False, 0)
+
+        # Pulse timer for searching
+        GLib.timeout_add(120, self._pulse_tick)
+
+        if initial_query:
+            self.switch_to_criteria("all")
+            self.entry_name.set_text(initial_query)
+            self.start_search()
+        else:
+            self.show_page_options()
+
+    def set_rover_pose(self, pose):
+        if pose == "sniff":
+            p = os.path.join(ROVER_DIR, "sniff.png")
+        elif pose == "happy":
+            p = os.path.join(ROVER_DIR, "happy/001.png")
+            if not os.path.exists(p):
+                p = os.path.join(ROVER_DIR, "sit.png")
+        elif pose == "sad":
+            p = os.path.join(ROVER_DIR, "sad/001.png")
+            if not os.path.exists(p):
+                p = os.path.join(ROVER_DIR, "sit.png")
+        else:
+            p = os.path.join(ROVER_DIR, "sit.png")
+
+        if os.path.exists(p):
+            pb = GdkPixbuf.Pixbuf.new_from_file(p)
+            self.rover_img.set_from_pixbuf(pb)
+
+    def _on_rover_clicked(self, widget, event):
+        play_xp_sound("Haf.wav")
+        self.set_rover_pose("happy")
+        GLib.timeout_add(1500, lambda: self.set_rover_pose("sit") or False)
+        return True
+
+    def _pulse_tick(self):
+        if self.is_searching:
+            self.prog_bar.pulse()
+        return True
+
+    def show_page_options(self):
+        self.stop_requested = True
+        self.is_searching = False
+        self.set_rover_pose("sit")
+        self.bubble_stack.set_visible_child_name("options")
+        if self.store.get_iter_first() is None:
+            self.right_stack.set_visible_child_name("watermark")
+        self.lbl_status.set_text(f"{len(self.store)} objects")
+
+    def go_back(self):
+        cur = self.bubble_stack.get_visible_child_name()
+        if cur in ("criteria", "searching", "finished"):
+            self.show_page_options()
+        else:
+            self.destroy()
+
+    def switch_to_criteria(self, mode):
+        self.search_mode = mode
+        if mode == "media":
+            self.lbl_crit_title.set_markup("<b>Search for pictures, music, or video:</b>")
+            self.lbl_content.set_visible(False)
+            self.entry_content.set_visible(False)
+        elif mode == "documents":
+            self.lbl_crit_title.set_markup("<b>Search for documents:</b>")
+            self.lbl_content.set_visible(True)
+            self.entry_content.set_visible(True)
+        elif mode == "apps":
+            self.lbl_crit_title.set_markup("<b>Search for programs and applications:</b>")
+            self.lbl_content.set_visible(False)
+            self.entry_content.set_visible(False)
+        else:
+            self.lbl_crit_title.set_markup("<b>Search by any or all of the criteria below:</b>")
+            self.lbl_content.set_visible(True)
+            self.entry_content.set_visible(True)
+
+        self.bubble_stack.set_visible_child_name("criteria")
+        self.entry_name.grab_focus()
+
+    def open_help(self):
+        run_cmd(["khelpcenter"])
+
+    def _on_entry_changed(self, entry):
+        # If user is in instant app mode or typing, show instant results!
+        txt = entry.get_text().strip()
+        if txt:
+            self.start_search(instant_only=True)
+
+    def start_search(self, instant_only=False):
+        query = self.entry_name.get_text().strip().lower()
+        content_query = self.entry_content.get_text().strip().lower()
+        self.stop_requested = True
+        self.store.clear()
+        t0 = time.time()
+        count = 0
+
+        # Instant Apps Search (< 3ms)
+        if self.search_mode in ("all", "apps"):
+            for app in self.apps_index:
+                nm = app["name"].lower()
+                cm = app["comment"].lower()
+                ex = app["exec"].lower()
+                if not query or query in nm or query in cm or query in ex:
+                    pb = None
+                    if app["icon"]:
+                        pb = load_pixbuf(app["icon"], 18)
+                    if not pb:
+                        pb = load_pixbuf("defapps.svg", 18)
+                    self.store.append([
+                        pb, app["name"], os.path.dirname(app["path"]), "—", "Application", "—", app["path"], True
+                    ])
+                    count += 1
+
+        if instant_only:
+            if count > 0:
+                self.right_stack.set_visible_child_name("results")
+            self.lbl_status.set_text(f"{count} objects found ({time.time() - t0:.3f}s)")
+            return
+
+        # Full Search Requested: Switch to searching view with sniffing Rover!
+        self.right_stack.set_visible_child_name("results")
+        self.bubble_stack.set_visible_child_name("searching")
+        self.lbl_searching_title.set_markup(f"<b>Searching for files with \"{query or '*'}\"...</b>")
+        self.set_rover_pose("sniff")
+        play_xp_sound("Sniff.wav")
+
+        self.is_searching = True
+        self.stop_requested = False
+
+        scope_text = self.cb_scope.get_active_text() or "Home Folder (~)"
+        if self.initial_dir and os.path.isdir(self.initial_dir):
+            target_dir = self.initial_dir
+        elif scope_text == "Documents":
+            target_dir = os.path.expanduser("~/Documenten")
+        elif scope_text == "Downloads":
+            target_dir = os.path.expanduser("~/Downloads")
+        elif scope_text == "Desktop":
+            target_dir = os.path.expanduser("~/Bureaublad")
+        else:
+            target_dir = os.path.expanduser("~")
+
+        self.search_thread = threading.Thread(
+            target=self._scan_files_worker,
+            args=(query, content_query, target_dir, count, self.search_mode),
+            daemon=True
+        )
+        self.search_thread.start()
+
+    def stop_search(self):
+        self.stop_requested = True
+        self.is_searching = False
+        self.on_search_finished(len(self.store), 0)
+
+    def _scan_files_worker(self, query, content_query, base_dir, initial_count, mode):
+        batch = []
+        found_total = initial_count
+        t0 = time.time()
+        skip_dirs = {".git", ".cache", ".var", ".local/share/Trash", "node_modules", "obj", "bin"}
+
+        media_exts = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".mp3", ".wav", ".ogg", ".flac", ".mp4", ".mkv", ".avi")
+        doc_exts = (".pdf", ".txt", ".md", ".doc", ".docx", ".xls", ".xlsx", ".odt", ".ods", ".csv", ".log", ".py", ".cs")
+
+        for root_dir, dirs, files in os.walk(base_dir, topdown=True):
+            if self.stop_requested:
+                break
+            dirs[:] = [d for d in dirs if not d.startswith(".") and d not in skip_dirs]
+
+            GLib.idle_add(self._update_searching_path, root_dir)
+
+            for f in files:
+                if self.stop_requested:
+                    break
+                low_f = f.lower()
+
+                # Filter by mode
+                if mode == "media" and not low_f.endswith(media_exts):
+                    continue
+                if mode == "documents" and not low_f.endswith(doc_exts):
+                    continue
+
+                if not query or query in low_f:
+                    full_p = os.path.join(root_dir, f)
+
+                    # Optional content search
+                    if content_query and low_f.endswith((".txt", ".md", ".log", ".cs", ".py", ".json", ".xml", ".csv")):
+                        try:
+                            with open(full_p, "r", encoding="utf-8", errors="ignore") as cfile:
+                                if content_query not in cfile.read().lower():
+                                    continue
+                        except Exception:
+                            continue
+
+                    try:
+                        st = os.stat(full_p)
+                        sz = f"{st.st_size / 1024:.1f} KB" if st.st_size < 1048576 else f"{st.st_size / 1048576:.1f} MB"
+                        mtime = time.strftime("%Y-%m-%d %H:%M", time.localtime(st.st_mtime))
+                    except Exception:
+                        sz, mtime = "—", "—"
+
+                    if low_f.endswith((".png", ".jpg", ".jpeg", ".gif", ".webp")):
+                        ic, ftype = "pics.svg", "Image File"
+                    elif low_f.endswith((".mp3", ".wav", ".ogg", ".flac")):
+                        ic, ftype = "music.svg", "Audio File"
+                    elif low_f.endswith((".pdf",)):
+                        ic, ftype = "docs.svg", "PDF Document"
+                    elif low_f.endswith((".txt", ".md", ".log", ".cs", ".py", ".js")):
+                        ic, ftype = "notepad.svg", "Text Document"
+                    elif low_f.endswith((".zip", ".tar", ".gz", ".zst")):
+                        ic, ftype = "removable.svg", "Compressed Archive"
+                    else:
+                        ic, ftype = "docs.svg", "Document"
+
+                    pb = load_pixbuf(ic, 18)
+                    batch.append([pb, f, root_dir, sz, ftype, mtime, full_p, False])
+                    found_total += 1
+
+                    if len(batch) >= 20:
+                        to_add = list(batch)
+                        batch.clear()
+                        GLib.idle_add(self._append_batch, to_add, found_total, time.time() - t0)
+                        time.sleep(0.01)
+
+            if found_total > 500:
+                break
+
+        if batch and not self.stop_requested:
+            GLib.idle_add(self._append_batch, batch, found_total, time.time() - t0)
+
+        GLib.idle_add(self.on_search_finished, found_total, time.time() - t0)
+
+    def _update_searching_path(self, path):
+        short_p = path if len(path) < 32 else "..." + path[-28:]
+        self.lbl_searching_info.set_markup(f"• Searching: <small>{short_p}</small>")
+        return False
+
+    def _append_batch(self, items, total, elapsed):
+        for it in items:
+            self.store.append(it)
+        self.lbl_status.set_text(f"{total} objects found ({elapsed:.2f}s)")
+        self.lbl_searching_title.set_markup(f"<b>Searching... Found {total} so far.</b>")
+        return False
+
+    def on_search_finished(self, total, elapsed):
+        self.is_searching = False
+        self.lbl_status.set_text(f"{total} objects found ({elapsed:.2f}s)")
+        self.bubble_stack.set_visible_child_name("finished")
+
+        if total > 0:
+            self.lbl_fin_title.set_markup(f"<b>There were {total} files found. Did you find what you wanted?</b>")
+            self.set_rover_pose("happy")
+            play_xp_sound("Haf.wav")
+        else:
+            self.lbl_fin_title.set_markup("<b>There are no files found that matched your search.</b>")
+            self.set_rover_pose("sad")
+        return False
+
+    def on_finished_confirm(self):
+        play_xp_sound("klick.wav")
+        self.set_rover_pose("sit")
+        self.show_page_options()
+
+    def _on_row_activated(self, tree, path, col):
+        model = tree.get_model()
+        iter_ = model.get_iter(path)
+        is_app = model.get_value(iter_, 7)
+        full_path = model.get_value(iter_, 6)
+        play_xp_sound("klick.wav")
+        if is_app:
+            run_cmd(["gtk-launch", os.path.basename(full_path).replace(".desktop", "")])
+        elif os.path.isdir(full_path):
+            open_in_dolphin(full_path) if os.path.isdir(full_path) else run_cmd(["xdg-open", full_path])
+        else:
+            open_in_dolphin(full_path) if os.path.isdir(full_path) else run_cmd(["xdg-open", full_path])
+
+    def _on_tree_button_press(self, tree, ev):
+        if ev.button == 3:
+            path_info = tree.get_path_at_pos(int(ev.x), int(ev.y))
+            if path_info:
+                path, col, _, _ = path_info
+                tree.get_selection().select_path(path)
+                model = tree.get_model()
+                iter_ = model.get_iter(path)
+                full_path = model.get_value(iter_, 6)
+                is_app = model.get_value(iter_, 7)
+
+                menu = Gtk.Menu()
+                m_open = Gtk.MenuItem(label="Open")
+                m_open.connect("activate", lambda *_: self._on_row_activated(tree, path, col))
+                menu.append(m_open)
+                if not is_app:
+                    m_loc = Gtk.MenuItem(label="Open Containing Folder")
+                    m_loc.connect("activate", lambda *_: open_in_dolphin(os.path.dirname(full_path)))
+                    menu.append(m_loc)
+                m_copy = Gtk.MenuItem(label="Copy Path")
+                def copy_p(*_):
+                    cb = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+                    cb.set_text(full_path, -1)
+                m_copy.connect("activate", copy_p)
+                menu.append(m_copy)
+                menu.show_all()
+                menu.popup_at_pointer(ev)
+                return True
+        return False
+
+    def _index_installed_apps(self):
+        apps = []
+        seen = set()
+        dirs = [
+            os.path.expanduser("~/.local/share/applications"),
+            "/var/lib/flatpak/exports/share/applications",
+            "/usr/share/applications",
+        ]
+        for d in dirs:
+            if not os.path.isdir(d):
+                continue
+            try:
+                for entry in os.scandir(d):
+                    if entry.name.endswith(".desktop") and entry.name not in seen:
+                        seen.add(entry.name)
+                        data = self._parse_desktop_file(entry.path)
+                        if data:
+                            apps.append(data)
+            except Exception:
+                pass
+        return apps
+
+    def _parse_desktop_file(self, path):
+        try:
+            with open(path, "r", encoding="utf-8", errors="ignore") as f:
+                lines = f.readlines()
+            name, exec_cmd, icon, comment = "", "", "", ""
+            nodisplay = False
+            in_main = False
+            for line in lines:
+                s = line.strip()
+                if s == "[Desktop Entry]":
+                    in_main = True
+                elif s.startswith("[") and in_main:
+                    break
+                elif in_main and "=" in s:
+                    k, v = s.split("=", 1)
+                    k = k.strip()
+                    v = v.strip()
+                    if k == "Name" and not name:
+                        name = v
+                    elif k == "Exec" and not exec_cmd:
+                        exec_cmd = v
+                    elif k == "Icon" and not icon:
+                        icon = v
+                    elif k == "Comment" and not comment:
+                        comment = v
+                    elif k == "NoDisplay" and v.lower() == "true":
+                        nodisplay = True
+            if name and not nodisplay:
+                return {
+                    "name": name,
+                    "exec": exec_cmd,
+                    "icon": icon,
+                    "comment": comment,
+                    "path": path,
+                }
+        except Exception:
+            pass
+        return None
+
+    def _make_tb(self, icon_name, label_text, callback=None):
+        btn = Gtk.Button()
+        btn.get_style_context().add_class("xp-toolbtn")
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        box.pack_start(make_icon(icon_name, 22), False, False, 0)
+        lbl = Gtk.Label(label=label_text)
+        box.pack_start(lbl, False, False, 0)
+        btn.add(box)
+        if callback:
+            btn.connect("clicked", lambda *_: callback())
+        return btn
+
+    def _make_link(self, icon_name, text, callback=None):
+        btn = Gtk.Button()
+        btn.get_style_context().add_class("xp-search-link")
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        box.pack_start(make_icon(icon_name, 16), False, False, 0)
+        lbl = Gtk.Label(label=text, xalign=0)
+        lbl.set_line_wrap(True)
+        lbl.set_max_width_chars(26)
+        box.pack_start(lbl, True, True, 0)
+        btn.add(box)
+        if callback:
+            btn.connect("clicked", lambda *_: callback())
+        return btn
 
 
 class XpLogoffDialog(Gtk.Window):
@@ -3171,6 +4162,11 @@ def main():
         win = XpExplorerWindow("configuratiescherm")
     elif mode in ("klassiek", "classic"):
         win = XpExplorerWindow("klassiek")
+    elif mode in ("zoeken", "search", "find", "search-companion"):
+        query = " ".join(sys.argv[2:]) if len(sys.argv) > 2 else ""
+        win = XpSearchCompanionWindow(initial_query=query)
+    elif os.path.isdir(mode):
+        win = XpExplorerWindow(mode)
     else:
         win = XpExplorerWindow("computer")
 

@@ -35,7 +35,7 @@ Item {
         ? Plasmoid.configuration.startItemsCount
         : (XpConfig.startItemsCount || 0)
 
-    property int menuWidth: Plasmoid.configuration.menuWidth > 390 ? Plasmoid.configuration.menuWidth : 430
+    property int menuWidth: Plasmoid.configuration.menuWidth > 420 ? Plasmoid.configuration.menuWidth : 440
     property int menuHeight: Plasmoid.configuration.menuHeight > 400 ? Plasmoid.configuration.menuHeight : 535
 
     property bool allPrograms: false
@@ -50,7 +50,7 @@ Item {
     // Timers zodat Alle programma's en submenu's NOOIT per ongeluk sluiten tijdens muisbewegingen
     Timer {
         id: closeAllProgsTimer
-        interval: 500
+        interval: 180
         repeat: false
         onTriggered: {
             if (!allHover.containsMouse && !col1Blocker.containsMouse && !col2Blocker.containsMouse && !col3Blocker.containsMouse) {
@@ -64,7 +64,7 @@ Item {
 
     Timer {
         id: col2SwitchTimer
-        interval: 220
+        interval: 80
         repeat: false
         property int nextCatIndex: -1
         property string nextBuiltin: ""
@@ -1020,7 +1020,7 @@ Item {
                             width: parent.width; height: 32; iconSize: 24; fontSize: 11; light: true
                             label: "Search"; iconFile: "search.svg"
                             onHovered: { menu.scheduleCloseAllPrograms(); menu.showRecentDocs = false }
-                            onActivated: menu.run("krunner")
+                            onActivated: menu.runXpMode("zoeken")
                         }
                         AppEntry {
                             width: parent.width; height: 32; iconSize: 24; fontSize: 11; light: true
@@ -1279,7 +1279,7 @@ Item {
                 width: parent.width; height: 30; iconSize: 22; fontSize: 11
                 label: "Search"; iconFile: "search.svg"
                 onHovered: { menu.scheduleCloseAllPrograms(); menu.showRecentDocs = false }
-                onActivated: menu.run("krunner")
+                onActivated: menu.runXpMode("zoeken")
             }
 
             AppEntry {
