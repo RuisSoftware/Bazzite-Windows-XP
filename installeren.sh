@@ -631,6 +631,13 @@ PYEOF
 qdbus-qt6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
 systemctl --user start plasma-plasmashell 2>/dev/null || true
 
+# Meldingen: het XP-systeemvak heeft geen eigen meldingsdienst. Zonder KDE-meldingenwidget verschijnt
+# geen enkele bureaubladmelding (Firefox, Discord, Steam...). Daarom die widget in het paneel zetten.
+sleep 4
+MELD='panels().forEach(function(p){ if(p.widgets("org.kde.plasma.notifications").length==0) p.addWidget("org.kde.plasma.notifications"); })'
+gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell --method org.kde.PlasmaShell.evaluateScript "$MELD" >/dev/null 2>&1 \
+    || qdbus-qt6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$MELD" >/dev/null 2>&1 || true
+
 # Speel het Windows XP aanmeldgeluid bij voltooiing!
 (pw-play "$K/.local/share/sounds/XPLuna Sounds/stereo/desktop-login.ogg" >/dev/null 2>&1 || true) &
 echo "==> Klaar! Bazzite KDE is volledig ingesteld als origineel Windows XP (Luna Blue)."
